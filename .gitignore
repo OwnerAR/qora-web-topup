@@ -1,10 +1,20 @@
-.cursor/
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
 .env
+.env.*
+!.env.example
 .vscode/
 .DS_Store
 node_modules/
-.env.local
-.env.development.local
-.env.production.local
-.env.development
-.env.production
+.next/
+out/
+dist/
+*.log
+
+# Go
+backend/bin/
+backend/api.exe
+backend/migrate.exe
+*.exe
+*.test

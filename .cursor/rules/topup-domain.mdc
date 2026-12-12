@@ -1,0 +1,45 @@
+---
+description: Order lifecycle, payments, fulfillment, and idempotency for game top-up
+alwaysApply: true
+---
+
+# Top-up domain rules
+
+## Order status (state machine)
+
+Allowed transitions only:
+
+`draft` → `pending_payment` → `paid` → `processing` → `completed`  
+Branches: `pending_payment` → `expired`; `paid`/`processing` → `failed`; `paid` → `refunded` (policy-driven).
+
+Reject illegal transitions in the **service layer**, not only in the UI.
+
+## Price and catalog snapshot
+
+On order create, copy **SKU price, name, and game id** into order lines. Never recalculate totals from live SKU prices after create.
+
+## Payment webhooks
+
+1. Verify gateway signature before parsing body.
+2. Use unique `gateway_reference` (DB unique index).
+3. If event already processed → return **200** with no side effects.
+4. Mark order `paid` inside a DB transaction; then enqueue fulfillment.
+
+```text
+// BAD: create fulfillment on every webhook retry without idempotency check
+// GOOD: INSERT payment_event ON CONFLICT DO NOTHING; proceed only if inserted
+```
+
+## Fulfillment (supplier)
+
+- One active fulfillment worker per `order_id` (`SELECT ... FOR UPDATE` or advisory lock).
+- Retry with backoff; cap attempts; set `failed` with reason for support.
+- Never mark `completed` without supplier success reference stored.
+
+## Member input
+
+Validate player id / zone / server per game rules before `pending_payment`. Store normalized values on the order.
+
+## Admin overrides
+
+Manual status changes require role (`super_admin` or `support`), reason text, and audit log row.

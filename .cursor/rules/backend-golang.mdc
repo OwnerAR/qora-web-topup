@@ -1,0 +1,47 @@
+---
+description: Go API conventions for backend/
+globs: backend/**
+alwaysApply: false
+---
+
+# Go backend conventions
+
+## Layering
+
+`handler` (HTTP) → `service` (business rules) → `repository` (SQL via sqlc/pgx).
+
+- Handlers: bind JSON, call service, map errors to status codes — **no SQL, no status machine logic**.
+- Services: order transitions, payment rules, RBAC checks.
+- Repositories: queries and transactions only.
+
+## HTTP responses
+
+Use a consistent JSON envelope:
+
+```json
+{ "data": {}, "error": null }
+{ "data": null, "error": { "code": "ORDER_NOT_FOUND", "message": "..." } }
+```
+
+Map domain errors to 4xx; log and return generic message for unexpected 5xx.
+
+## Context and timeouts
+
+Pass `r.Context()` into services. Use per-request timeouts for external calls (payment, supplier).
+
+```go
+// BAD: context.Background() in handler for DB work
+// GOOD: ctx := r.Context(); svc.CreateOrder(ctx, input)
+```
+
+## Configuration
+
+Load from env at startup; fail fast if required vars missing. Document in `backend/.env.example`.
+
+## Logging
+
+Structured (slog): include `request_id`, `order_id`, `user_id` where relevant. Never log secrets, full card data, or raw webhook bodies with PII.
+
+## Dependencies
+
+Prefer stdlib + chi + pgx + sqlc. Add packages only with clear justification in the PR/commit message.

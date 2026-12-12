@@ -1,0 +1,46 @@
+---
+description: Monorepo layout, boundaries, and shared conventions for web-topup
+alwaysApply: true
+---
+
+# Project architecture
+
+## Repository layout
+
+- `backend/` — Go REST API, PostgreSQL, migrations, optional workers (fulfillment, webhooks).
+- `web-admin/` — internal ops UI (catalog, orders, payments, promos, RBAC).
+- `web-member/` — public storefront (SEO, game pages, checkout, order status).
+
+Single source of truth: **PostgreSQL via backend**. Frontends do not talk to payment/supplier APIs directly.
+
+## API boundaries
+
+- Public/member routes: `/api/v1/...` (e.g. games, SKUs, create order, member auth).
+- Admin routes: `/api/v1/admin/...` (RBAC on every mutating handler).
+- Webhooks: `/api/v1/webhooks/...` (signature verification, idempotency — see `topup-domain.mdc`).
+
+## Default backend stack (document here when chosen)
+
+- HTTP router: **chi** (preferred) or gin — pick one per service, do not mix.
+- DB access: **pgx** + **sqlc**; migrations: **goose** (`backend/migrations/`).
+- Config: environment variables + `backend/.env.example` (never commit secrets).
+
+## Environment naming
+
+| App | Variable | Purpose |
+|-----|----------|---------|
+| web-admin, web-member | `NEXT_PUBLIC_API_URL` | Browser-visible API base (no secrets) |
+| web-admin, web-member | `API_URL` | Server-side only (SSR, Route Handlers) |
+| backend | `DATABASE_URL`, `JWT_SECRET`, gateway keys | Server only |
+
+## Domain glossary
+
+- **Game** — sellable title (MLBB, FF, etc.).
+- **SKU** — denomination/package with price and supplier product id.
+- **Order** — checkout instance with frozen line prices and player identifiers.
+- **Payment** — gateway attempt linked to order.
+- **Fulfillment** — supplier top-up after successful payment.
+
+## Commit scope (when using git)
+
+Use prefixes: `backend:`, `web-admin:`, `web-member:`, `chore:`.

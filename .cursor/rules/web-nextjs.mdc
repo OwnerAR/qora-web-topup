@@ -1,0 +1,51 @@
+---
+description: Next.js conventions for web-admin and web-member
+globs: web-admin/**,web-member/**
+alwaysApply: false
+---
+
+# Next.js frontend conventions
+
+## Stack
+
+- App Router, TypeScript `strict`, Tailwind + shadcn/ui.
+- Data: TanStack Query; forms: React Hook Form or TanStack Form + **Zod**.
+- API: shared typed client in `lib/api/` per app (or `packages/api-client` if extracted later).
+
+## Folder structure
+
+```
+features/<domain>/
+  components/
+  hooks/
+  api.ts
+  types.ts
+app/          # routes only, thin pages
+```
+
+## Fetching
+
+- Browser: `NEXT_PUBLIC_API_URL`.
+- Server Components / Route Handlers: `API_URL` (server-only).
+- Attach credentials: `fetch(..., { credentials: 'include' })` when using httpOnly auth cookies from Go.
+
+```ts
+// BAD: JWT in localStorage
+// GOOD: httpOnly cookie set by backend login response; middleware checks session
+```
+
+## web-admin vs web-member
+
+| | web-admin | web-member |
+|---|-----------|------------|
+| Focus | Dense tables, filters, RBAC | SEO, LCP, game landing pages |
+| Rendering | Client tables + server layout | RSC for static catalog; client for checkout |
+| Auth | Required on all `/dashboard/*` | Optional; guest checkout if supported |
+
+## web-member storefront
+
+Do not clone the heavy admin dashboard starter. Keep bundle small; use metadata API for game pages.
+
+## Errors and UX
+
+Show actionable messages from API `error.code`. Use loading and error states on every mutation/query.

@@ -1,0 +1,40 @@
+---
+description: web-admin auth, RBAC, and Go API integration
+globs: web-admin/**
+alwaysApply: false
+---
+
+# web-admin integrations
+
+## Auth model
+
+- **Identity and sessions live in the Go backend** (JWT in **httpOnly**, `Secure`, `SameSite` cookies).
+- Remove template auth vendors (Clerk, Supabase Auth, etc.) when using starters like [next-shadcn-dashboard-starter](https://github.com/Kiranism/next-shadcn-dashboard-starter).
+- Login flow: form → `POST /api/v1/admin/auth/login` → cookie set by API (or BFF Route Handler that proxies and forwards `Set-Cookie`).
+
+## Next.js middleware
+
+- Protect `/dashboard/**`: validate session via `GET /api/v1/admin/auth/me` (server-side) or verify cookie with shared secret only in Route Handler — prefer API as source of truth.
+- Redirect unauthenticated users to `/login`.
+
+## RBAC roles
+
+| Role | Typical access |
+|------|----------------|
+| `super_admin` | Full catalog, users, manual order overrides |
+| `finance` | Payments, refunds, reports |
+| `support` | Read orders, limited status notes, no price edits |
+
+Hide nav items by role; **enforce again on every API call** (frontend gating is not security).
+
+## Data mutations
+
+All create/update/delete goes to Go admin endpoints. No direct database or third-party admin SDKs from the browser.
+
+## Secrets
+
+Never put `JWT_SECRET`, payment keys, or supplier keys in `NEXT_PUBLIC_*`. Only public API base URL is public.
+
+## First admin screens (priority)
+
+Games → SKUs → Orders (list/detail) → Payment logs → Promo codes — each maps 1:1 to backend routes.

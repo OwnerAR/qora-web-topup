@@ -1,0 +1,41 @@
+---
+description: PostgreSQL schema and migration conventions
+globs: backend/**/*.sql,backend/migrations/**,backend/**/*.go
+alwaysApply: false
+---
+
+# PostgreSQL conventions
+
+## Migrations
+
+- Tool: **goose** only; files in `backend/migrations/` as `YYYYMMDDHHMMSS_description.sql`.
+- Every migration must be reversible (`-- +goose Up` / `-- +goose Down`) when feasible.
+- No manual schema drift — all DDL goes through migrations.
+
+## Identifiers and types
+
+- Primary keys: `UUID` (`gen_random_uuid()`), unless external id is natural key.
+- Timestamps: `TIMESTAMPTZ`, always `created_at` + `updated_at`.
+- Money: `NUMERIC(18,2)` or store minor units (`BIGINT`) — pick one project-wide and stick to it.
+
+## Indexes (orders and payments)
+
+- `(status, created_at DESC)` on orders for admin lists.
+- **Unique** on `payments.gateway_reference`.
+- Foreign keys with explicit `ON DELETE` behavior (usually `RESTRICT` for orders/payments).
+
+## Transactions
+
+Use a single transaction when:
+
+- Creating order + lines + moving to `pending_payment`.
+- Applying webhook → update payment + order status.
+
+```sql
+-- BAD: two separate commits without lock → double fulfillment risk
+-- GOOD: BEGIN; SELECT order FOR UPDATE; insert fulfillment if not exists; COMMIT;
+```
+
+## Soft delete
+
+Use `deleted_at` only for catalog (games/SKUs) if you need audit history. Orders/payments: **no soft delete**; use status + audit log.
