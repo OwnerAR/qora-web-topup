@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createGame = `-- name: CreateGame :one
+INSERT INTO games (slug, name, is_active)
+VALUES ($1, $2, $3)
+RETURNING id, slug, name, is_active, created_at, updated_at
+`
+
+type CreateGameParams struct {
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	IsActive bool   `json:"is_active"`
+}
+
+type CreateGameRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
+	IsActive  bool               `json:"is_active"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (CreateGameRow, error) {
+	row := q.db.QueryRow(ctx, createGame, arg.Slug, arg.Name, arg.IsActive)
+	var i CreateGameRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getGameByID = `-- name: GetGameByID :one
+SELECT id, slug, name, is_active, created_at, updated_at
+FROM games
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+type GetGameByIDRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
+	IsActive  bool               `json:"is_active"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) GetGameByID(ctx context.Context, id pgtype.UUID) (GetGameByIDRow, error) {
+	row := q.db.QueryRow(ctx, getGameByID, id)
+	var i GetGameByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listActiveGames = `-- name: ListActiveGames :many
 SELECT id, slug, name, is_active, created_at, updated_at
 FROM games
@@ -92,42 +157,10 @@ func (q *Queries) ListGamesAdmin(ctx context.Context) ([]ListGamesAdminRow, erro
 		}
 		items = append(items, i)
 	}
-	return items, rows.Err()
-}
-
-const createGame = `-- name: CreateGame :one
-INSERT INTO games (slug, name, is_active)
-VALUES ($1, $2, $3)
-RETURNING id, slug, name, is_active, created_at, updated_at
-`
-
-type CreateGameParams struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	IsActive bool   `json:"is_active"`
-}
-
-type CreateGameRow struct {
-	ID        pgtype.UUID        `json:"id"`
-	Slug      string             `json:"slug"`
-	Name      string             `json:"name"`
-	IsActive  bool               `json:"is_active"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (CreateGameRow, error) {
-	row := q.db.QueryRow(ctx, createGame, arg.Slug, arg.Name, arg.IsActive)
-	var i CreateGameRow
-	err := row.Scan(
-		&i.ID,
-		&i.Slug,
-		&i.Name,
-		&i.IsActive,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateGame = `-- name: UpdateGame :one
@@ -159,7 +192,12 @@ type UpdateGameRow struct {
 }
 
 func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (UpdateGameRow, error) {
-	row := q.db.QueryRow(ctx, updateGame, arg.ID, arg.Slug, arg.Name, arg.IsActive)
+	row := q.db.QueryRow(ctx, updateGame,
+		arg.ID,
+		arg.Slug,
+		arg.Name,
+		arg.IsActive,
+	)
 	var i UpdateGameRow
 	err := row.Scan(
 		&i.ID,

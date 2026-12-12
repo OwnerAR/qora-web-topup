@@ -38,18 +38,12 @@ func (m AdminAuth) Require(next http.Handler) http.Handler {
 			response.Err(w, http.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
 			return
 		}
-
 		claims, err := m.Tokens.Parse(token)
 		if err != nil {
 			response.Err(w, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired session")
 			return
 		}
-
-		principal := AdminPrincipal{
-			UserID: claims.Subject,
-			Email:  claims.Email,
-			Role:   claims.Role,
-		}
+		principal := AdminPrincipal{UserID: claims.Subject, Email: claims.Email, Role: claims.Role}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), adminCtxKey{}, principal)))
 	})
 }

@@ -1,8 +1,8 @@
-export default function AdminOrdersPage() {
-  return (
-    <div>
-      <h2 className="text-xl font-semibold">Orders</h2>
-      <p className="mt-2 text-sm text-zinc-600">Daftar order dengan filter status & tanggal.</p>
-    </div>
-  );
+import { OrdersView } from "@/features/orders/components/orders-view";
+import type { OrderListItem } from "@/features/orders/types";
+import { adminApiGet } from "@/lib/api/server";
+
+export default async function AdminOrdersPage() {
+  const orders = await adminApiGet<OrderListItem[]>("/api/v1/admin/orders");
+  return <OrdersView initialOrders={orders} />;
 }

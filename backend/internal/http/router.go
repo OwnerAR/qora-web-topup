@@ -13,6 +13,8 @@ import (
 	"github.com/web-topup/backend/internal/db/sqlc"
 	"github.com/web-topup/backend/internal/http/handler"
 	httpmw "github.com/web-topup/backend/internal/http/middleware"
+	"github.com/web-topup/backend/internal/service/catalog"
+	ordersvc "github.com/web-topup/backend/internal/service/order"
 )
 
 type Deps struct {
@@ -42,10 +44,16 @@ func NewRouter(deps Deps) http.Handler {
 	tokens := auth.NewAdminToken(deps.JWTSecret)
 	secureCookie := deps.AppEnv != "development"
 
+	gameSvc := &catalog.GameService{Q: q}
+	skuSvc := &catalog.SKUService{Q: q}
+	orderSvc := &ordersvc.Service{Q: q}
+
 	health := &handler.Health{Pool: deps.Pool}
 	games := &handler.Games{Queries: q}
 	adminAuth := &handler.AdminAuth{Queries: q, Tokens: tokens, Secure: secureCookie}
-	adminGames := &handler.AdminGames{Queries: q}
+	adminGames := &handler.AdminGames{Svc: gameSvc}
+	adminSKUs := &handler.AdminSKUs{Svc: skuSvc}
+	adminOrders := &handler.AdminOrders{Svc: orderSvc}
 	adminMW := httpmw.AdminAuth{Tokens: tokens}
 
 	r.Get("/health", health.ServeHTTP)
@@ -60,9 +68,18 @@ func NewRouter(deps Deps) http.Handler {
 
 			r.Group(func(r chi.Router) {
 				r.Use(adminMW.Require)
+
 				r.Get("/games", adminGames.List)
 				r.With(adminMW.RequireRoles("super_admin")).Post("/games", adminGames.Create)
 				r.With(adminMW.RequireRoles("super_admin")).Patch("/games/{id}", adminGames.Update)
+
+				r.Route("/games/{gameId}/skus", func(r chi.Router) {
+					r.With(adminMW.RequireRoles("super_admin", "support")).Get("/", adminSKUs.List)
+					r.With(adminMW.RequireRoles("super_admin")).Post("/", adminSKUs.Create)
+					r.With(adminMW.RequireRoles("super_admin")).Patch("/{skuId}", adminSKUs.Update)
+				})
+
+				r.With(adminMW.RequireRoles("super_admin", "finance", "support")).Get("/orders", adminOrders.List)
 			})
 		})
 	})

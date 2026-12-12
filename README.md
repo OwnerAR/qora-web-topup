@@ -14,11 +14,21 @@ AI/project conventions: [`.cursor/rules/`](.cursor/rules/).
 
 ## Quick start
 
-### 1. Database
+### 1. Database (PostgreSQL lokal)
+
+Pasang client `psql` jika belum ada (Ubuntu: `sudo apt install postgresql-client`).
+
+Buat database & user aplikasi (idempotent):
 
 ```bash
-docker compose up -d
+cp scripts/create-postgres-db.env.example scripts/create-postgres-db.env
+# Sesuaikan PGHOST, PGPORT, PGADMIN_* lalu:
+./scripts/create-postgres-db.sh --generate-password
 ```
+
+Salin `DATABASE_URL` yang ditampilkan ke `backend/.env`, lalu jalankan migrasi.
+
+Opsional: `docker compose up -d` hanya jika Anda memakai Postgres via Docker (`docker-compose.yml`).
 
 ### 2. Backend
 
@@ -62,8 +72,21 @@ npm run dev
 
 http://localhost:3001
 
+## Admin demo login
+
+After migrations (`00003_seed_demo_admin.sql`):
+
+| Email | Password |
+|-------|----------|
+| `admin@example.com` | `changeme` |
+
+Sign in at http://localhost:3001/login — the Next.js BFF stores the JWT in an httpOnly cookie on port 3001 and calls the Go API with `Authorization: Bearer`.
+
+## Admin panel (web-admin)
+
+Setelah login: **Games** (CRUD `super_admin`), **SKU per game**, **Orders** (list + filter status). Mutasi dari browser lewat BFF `/api/admin-proxy/...` ke Go API.
+
 ## Next steps
 
-- Admin JWT auth + RBAC endpoints in `backend/`
+- Order detail & admin override (audit log)
 - Checkout & payment webhooks (see `topup-domain` rule)
-- Optional: adopt [next-shadcn-dashboard-starter](https://github.com/Kiranism/next-shadcn-dashboard-starter) for `web-admin` UI
