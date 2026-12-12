@@ -36,6 +36,8 @@ func main() {
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Pool:        pool,
 		CORSOrigins: cfg.CORSOrigins,
+		JWTSecret:   cfg.JWTSecret,
+		AppEnv:      cfg.AppEnv,
 	})
 
 	srv := &http.Server{

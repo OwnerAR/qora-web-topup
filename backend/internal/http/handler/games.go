@@ -17,5 +17,9 @@ func (h *Games) ListPublic(w http.ResponseWriter, r *http.Request) {
 		response.Err(w, http.StatusInternalServerError, "GAMES_LIST_FAILED", "could not list games")
 		return
 	}
-	response.JSON(w, http.StatusOK, games)
+	out := make([]GameView, 0, len(games))
+	for _, row := range games {
+		out = append(out, gameViewFromListRow(row))
+	}
+	response.JSON(w, http.StatusOK, out)
 }
